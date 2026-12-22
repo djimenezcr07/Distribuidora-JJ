@@ -1,59 +1,32 @@
 # Distribuidora JJ
 
-Sistema web empresarial para comercio electrónico y gestión operativa de una distribuidora. Integra inventario, pedidos, facturación, clientes, empleados y herramientas administrativas.
+[Español](README.es.md) · [Checkout](Proyecto_Final/Controllers/CartController.cs) · [API](Proyecto_FinalAPI/Controllers/) · [Tests](Proyecto_Final.Tests/)
 
-## Tecnologías
+An ASP.NET Core storefront and back office for a distributor. A customer can place an order, while staff manage stock, customers, invoices and receivables. The main engineering question is what happens if a customer submits checkout twice.
 
-- C# y .NET 9
-- ASP.NET Core MVC y API REST
-- SQL Server mediante ADO.NET / Microsoft.Data.SqlClient
-- HTML, CSS, JavaScript y Bootstrap
-- Pruebas automatizadas con xUnit
+## Follow one order
 
-## Estructura
+Imagine a customer ordering two units and choosing a simulated transfer.
 
-| Carpeta | Contenido |
-| --- | --- |
-| `Proyecto_Final/` | Aplicación web MVC |
-| `Proyecto_FinalAPI/` | API REST |
-| `Proyecto_Final.Tests/` | Pruebas automatizadas |
-| `database/` | Scripts SQL y migraciones |
-| `database_Esteban/` | Scripts SQL históricos |
-| `docs/` | Documentación funcional y técnica |
-| `scripts/` | Herramientas de validación |
-| `tools/SqlSyntaxValidator/` | Validador de sintaxis SQL |
+1. The [checkout view](Proyecto_Final/Views/Cart/Checkout.cshtml) submits the order to [CartController](Proyecto_Final/Controllers/CartController.cs). The controller checks the session and freezes the item list for this attempt.
+2. [StoreDbService](Proyecto_Final/Services/StoreDbService.cs) ties the operation token and payload to the original login. The checkout uses SQL Server through ADO.NET and calls `dbo.sp_Stage2_CreateOrderAmountsV2_1`. The transaction records the order and adjusts stock.
+3. The [confirmation screen](Proyecto_Final/Views/Cart/Confirmation.cshtml) presents the resulting order number and totals. Check [attempt handling](Proyecto_Final.Tests/CheckoutAttemptTests.cs) and [confirmation ownership](Proyecto_Final.Tests/CheckoutConfirmationOwnershipTests.cs) to see how retries and separate sessions are tested.
 
-## Desarrollo local
+The [REST API](Proyecto_FinalAPI/Controllers/) handles authentication and exposes a read-only product catalog. The MVC application uses domain services for checkout. [Architecture decision](docs/arquitectura-api-mvc.md) · [Payment simulation and credit](docs/checkout-y-cuentas-por-cobrar.md)
 
-Requisitos: SDK de .NET 9 y una instancia de SQL Server configurada para desarrollo.
+## Run and verify
 
-```bash
+Use the .NET 9 SDK and a development instance of SQL Server. Configure connection strings with environment variables or User Secrets. Review the [configuration guide](docs/credenciales-configuracion-segura.md) before selecting a database baseline. Payment options are simulations. Use fictitious test data.
+
+```sh
 dotnet restore Proyecto_Final.slnx
 dotnet build Proyecto_Final.slnx --configuration Release
-dotnet test Proyecto_Final.slnx --configuration Release
+dotnet test Proyecto_Final.Tests --filter "FullyQualifiedName~Checkout"
+dotnet test Proyecto_Final.Tests
 ```
 
-Las conexiones y demás valores privados se configuran fuera del repositorio mediante variables de entorno o User Secrets. Consulta `docs/credenciales-configuracion-segura.md`. Revisa la documentación de base de datos antes de ejecutar scripts; los baselines y scripts históricos no deben ejecutarse indiscriminadamente sobre una base existente.
+The local .NET 9 test run on 22 December 2026 passed all 16 checkout tests. Across the full suite, 725 of 728 passed. The three outstanding assertions cover CSS inventory, approval status and document permissions. [Original validation notes and repository layout](README.es.md)
 
-## Estado de esta publicación
+**Stack** · C# · ASP.NET Core MVC · SQL Server · JavaScript · Bootstrap · xUnit
 
-Esta versión corresponde a una copia del proyecto local preparada el 28 de octubre de 2026. Se publica como trabajo en evolución; los ajustes posteriores se incorporarán en nuevos commits.
-
-Validación realizada sobre esta copia:
-
-- Compilación Release correcta, sin advertencias ni errores.
-- Revisión automatizada de secretos correcta: 1.019 archivos revisados antes de añadir este README.
-- Sintaxis SQL correcta: 158 archivos, 1.060 lotes y cero errores.
-- Pruebas: 725 superadas y 3 fallidas de 728.
-
-Pruebas pendientes de ajuste:
-
-1. `Stage2DesignSystemTests.Stage2Css_UsesPrefixedTokensAndIntroducesNoImportantOverrides`: la lista esperada de CSS no incluye `chat-v2.css`.
-2. `OrderWorkflowPresentationTests.ApprovalConfirmation_UsesExistingTempDataWithoutExecutingApproval`: diferencia entre los estados esperados `Liberado` y `Facturado`.
-3. `Sprint4ControllerSecurityTests.Sprint4Controllers_RequirePermissionAuthorization`: expectativa de autorización pendiente de revisión en `DocumentsController`.
-
-No se incluyen secretos, perfiles de publicación, datos cargados por usuarios, archivos de compilación ni el historial Git del repositorio educativo.
-
-## Autor
-
-[Danny Jiménez Palma](https://github.com/djimenezcr07) · [LinkedIn](https://www.linkedin.com/in/danny-jim%C3%A9nez-palma-089646312/)
+[Danny Jiménez Palma](https://github.com/djimenezcr07)
